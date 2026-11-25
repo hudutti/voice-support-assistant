@@ -1,5 +1,6 @@
 # Optional heavy deps, install when you reach the ML steps
 faster-whisper
+av>=14,<16  # av 19 breaks faster-whisper 1.2.1
 scikit-learn
 numpy
 scipy

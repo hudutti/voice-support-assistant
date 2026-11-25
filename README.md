@@ -13,7 +13,7 @@ FastAPI service: voice message -> speech-to-text -> intent -> LLM agent (tools/R
 
 ## Roadmap
 - [x] Async FastAPI skeleton, versioned API, tests
-- [ ] Whisper STT (faster-whisper, in thread)
+- [x] Whisper STT (set STT_PROVIDER=whisper; pip install -r requirements-ml.txt)
 - [x] DSP module (spectrogram, bandpass, fingerprint) in app/audio; notebook TODO
 - [x] sklearn baseline in app/intent.py; transformer comparison TODO
 - [ ] LLM agent + tool use + RAG (Chroma), 2 providers

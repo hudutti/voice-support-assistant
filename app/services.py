@@ -7,20 +7,19 @@ FAQ = {
 }
 
 
-async def transcribe(audio: bytes) -> str:
-    # TODO: replace with faster-whisper (run in a thread: asyncio.to_thread)
-    await asyncio.sleep(0)
-    return "I want a refund for my order"
+from app.stt import transcribe  # noqa: F401  (re-exported for the router)
+
+
+_intent_model = None
 
 
 async def classify_intent(text: str) -> str:
-    # TODO: replace with scikit-learn / fine-tuned transformer
-    t = text.lower()
-    if "refund" in t or "invoice" in t:
-        return "billing"
-    if "password" in t or "error" in t:
-        return "technical"
-    return "other"
+    global _intent_model
+    if _intent_model is None:
+        from app.intent import train
+
+        _intent_model = await asyncio.to_thread(train)
+    return str(_intent_model.predict([text])[0])
 
 
 async def search_faq(query: str) -> str:
