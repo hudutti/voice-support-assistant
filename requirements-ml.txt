@@ -1,0 +1,11 @@
+# Optional heavy deps, install when you reach the ML steps
+faster-whisper
+scikit-learn
+numpy
+scipy
+librosa
+chromadb
+anthropic
+openai
+jupyter
+jiwer
