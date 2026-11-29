@@ -1,5 +1,17 @@
 # Voice Support Assistant
 
+[![CI](https://github.com/hudutti/voice-support-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/hudutti/voice-support-assistant/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.12-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+**Voice in, answer out.** A customer sends a voice message on Telegram or to a REST API; the service transcribes it, finds the answer, and replies in text and speech, using your own machine first and an LLM only when it has to.
+
+- **Speech to answer:** Whisper speech-to-text, a scikit-learn intent classifier, a Chroma vector database over an FAQ, and a tool-using agent (FAQ search, order lookup).
+- **Local first:** the local tools answer before any LLM is called; an optional local model (Ollama) can handle the rest, so cloud usage can stay at zero.
+- **One-command stack:** `docker compose --profile telegram up --build` starts Chroma, the API and the Telegram bot.
+- **Engineering basics:** async FastAPI with versioned endpoints and OpenAPI docs, 50 tests, GitHub Actions CI, a Jenkinsfile, a Kubernetes manifest, and evaluations that state their own limits.
+- **Learn it:** [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) explains every part step by step; [docs/walkthrough.html](docs/walkthrough.html) follows one sentence through the pipeline.
+
 A small, end-to-end AI service: a customer sends a **voice message**, and the service transcribes it, classifies the intent, lets a **tool-using LLM agent** look up facts (RAG over an FAQ, order status), and returns a text reply.
 
 Built as a hands-on project covering the AI-engineering lifecycle: data and signal processing, classic ML, speech models, agents, evaluation, and production delivery (API, tests, Docker, CI, Kubernetes).
