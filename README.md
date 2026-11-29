@@ -33,6 +33,8 @@ flowchart LR
 | API | `app/main.py`, `app/routers/v1.py` | FastAPI, async, versioned (`/v1`), OpenAPI docs at `/docs` |
 | Speech-to-text | `app/stt.py` | faster-whisper (`tiny`), run in a worker thread so the event loop stays free |
 | Intent | `app/intent.py` | scikit-learn baseline, trained at startup from `data/intents.csv` |
+| Intent (transformer) | `app/intent_hf.py` | DistilBERT fine-tuned with a plain PyTorch loop; compared in `evals/intent_cv.py` (not used by the API) |
+| Text-to-speech | `app/tts.py` | `POST /v1/speak`; `TTS_PROVIDER=hf` uses `facebook/mms-tts-eng` (~140 MB), stub returns silence |
 | Agent | `app/agent.py` | Provider-agnostic tool-use loop; deterministic stub by default, Claude optional |
 | Tools / RAG | `app/tools.py`, `app/rag.py` | FAQ retrieval over `data/faq/faq.md`; fake order lookup |
 | Audio DSP | `app/audio/dsp.py` | Spectrogram, telephone-band filter, toy audio fingerprint |
@@ -65,6 +67,15 @@ pip install -r requirements-ml.txt
 $env:STT_PROVIDER = "whisper"        # first run downloads the ~75 MB tiny model
 uvicorn app.main:app
 ```
+
+### Real text-to-speech (Hugging Face)
+```powershell
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install transformers
+$env:TTS_PROVIDER = "hf"
+curl.exe -X POST http://localhost:8000/v1/speak -H "Content-Type: application/json" -d "{\"text\":\"Your refund is on its way\"}" --output reply.wav
+```
+`tests/test_tts.py` also runs a **round trip**: the TTS model speaks a sentence and Whisper transcribes it back (skipped when the heavy packages are not installed, e.g. in CI).
 
 ### Real LLM agent (Claude)
 ```powershell
@@ -102,13 +113,13 @@ These are **smoke tests**: some eval sentences also appear in the intent trainin
 With 6 sentences, one wrong word moves WER by about 2.4 points, so the filter's effect is **within noise**: it helped at 0 dB and hurt at 5 dB. The result shows the evaluation method, not real-world accuracy.
 
 ### Intent classification
-`notebooks/02_intent_baseline_comparison.ipynb` compares logistic regression, linear SVM and naive Bayes with 3-fold stratified cross-validation: all reach **77.8%** against a 33.3% majority baseline. The dataset has only 27 unique sentences, so treat the numbers as a demonstration of the method.
+`notebooks/02_intent_baseline_comparison.ipynb` compares logistic regression, linear SVM and naive Bayes with 3-fold stratified cross-validation: all reach **77.8%** against a 33.3% majority baseline. `python evals/intent_cv.py` adds a **fine-tuned DistilBERT** on the same folds: **74.1%** vs 77.8% for TF-IDF + logistic regression. The dataset has only 27 unique sentences, so the gap is a few sentences of noise; treat the numbers as a demonstration of the method, not as evidence that either model is better.
 
 ## Notebooks
 | Notebook | Topic |
 |---|---|
 | `01_spectrograms.ipynb` | Waveforms and spectrograms (clean / noisy / filtered); fingerprint robustness: identical audio matches 100%, 34% at 5 dB noise, 5% for a different recording |
-| `02_intent_baseline_comparison.ipynb` | Model comparison, per-class errors, confusion matrix; optional transformer cell |
+| `02_intent_baseline_comparison.ipynb` | Model comparison, per-class errors, confusion matrix, DistilBERT fine-tuning |
 | `03_stt_wer.ipynb` | WER vs. noise level |
 
 Rebuild and re-run them with `python scripts/make_notebooks.py`. Sample speech comes from `scripts/gen_samples.ps1` (Windows text-to-speech).
@@ -133,7 +144,8 @@ k8s/            Kubernetes manifest
 - [x] Docker, CI, Kubernetes manifest
 - [ ] Test the Claude provider against the live API; add a second provider (open-source model)
 - [ ] Replace TF-IDF with embeddings in a vector database (Chroma or Qdrant)
-- [ ] Fine-tune a small transformer for intents and compare it with the baseline
-- [ ] Text-to-speech reply (audio out); noise suppression beyond a band-pass filter
+- [x] Fine-tune a small transformer (DistilBERT) for intents and compare it with the baseline
+- [x] Text-to-speech endpoint (`/v1/speak`) with Hugging Face MMS-TTS
+- [ ] Wire text-to-speech into `/v1/voice` as an audio reply; noise suppression beyond a band-pass filter
 - [ ] Larger, held-out evaluation sets; a larger Whisper model
 - [ ] Docker image with the real Whisper model; apply and test the Kubernetes manifest

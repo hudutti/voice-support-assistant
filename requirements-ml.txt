@@ -15,3 +15,5 @@ pandas
 nbformat
 nbclient
 ipykernel
+transformers
+# torch (CPU): pip install torch --index-url https://download.pytorch.org/whl/cpu

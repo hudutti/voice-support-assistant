@@ -85,12 +85,14 @@ res"""),
 pred = cross_val_predict(best, df.text, df.label, cv=cv)
 print(classification_report(df.label, pred))
 ConfusionMatrixDisplay.from_predictions(df.label, pred, cmap="Blues"); None"""),
-    ("md", "## Transformer comparison (optional)\nA fine-tuned transformer (e.g. DistilBERT via Hugging Face) is the natural next comparison, but it needs PyTorch (~2 GB install). The cell below runs only if `transformers` and `torch` are installed; otherwise it is skipped."),
+    ("md", "## Transformer comparison: fine-tuned DistilBERT\nFine-tunes `distilbert-base-uncased` with a plain PyTorch loop (`app/intent_hf.py`) on the same 3 folds. Needs `torch` and `transformers`; the cell skips itself otherwise (~2 minutes on CPU)."),
     ("code", """try:
-    import torch, transformers
-    print("torch", torch.__version__, "- transformers", transformers.__version__, "available; add fine-tuning here.")
+    from evals.intent_cv import run
+    for name, acc in run().items():
+        print(f"{name:14s} {acc:.1%}")
 except ImportError:
-    print("transformers/torch not installed - skipping. Install with: pip install torch transformers datasets")"""),
+    print("torch/transformers not installed - skipping. pip install torch transformers")"""),
+    ("md", "**Takeaway:** with only 27 training sentences the pretrained transformer does not beat TF-IDF + logistic regression (a few sentences' difference is noise). Transformers pay off with more labelled data or when wording varies a lot; the comparison method is the point here."),
 ]
 
 NB3 = [
