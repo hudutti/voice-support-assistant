@@ -34,6 +34,7 @@ flowchart LR
 | Speech-to-text | `app/stt.py` | faster-whisper (`tiny`), run in a worker thread so the event loop stays free |
 | Intent | `app/intent.py` | scikit-learn baseline, trained at startup from `data/intents.csv` |
 | Intent (transformer) | `app/intent_hf.py` | DistilBERT fine-tuned with a plain PyTorch loop; compared in `evals/intent_cv.py` (not used by the API) |
+| Telegram bot | `app/telegram_bot.py`, `app/audio/codec.py` | Long-polling bot; replies as text and as an OGG/Opus voice note |
 | Text-to-speech | `app/tts.py` | `POST /v1/speak`; `TTS_PROVIDER=hf` uses `facebook/mms-tts-eng` (~140 MB), stub returns silence |
 | Agent | `app/agent.py` | Provider-agnostic tool-use loop; deterministic stub by default, Claude optional |
 | Tools / RAG | `app/tools.py`, `app/rag.py` | FAQ retrieval over `data/faq/faq.md` (TF-IDF by default); fake order lookup |
@@ -90,6 +91,20 @@ $env:RAG_BACKEND = "chroma"          # index is stored in data/chroma and rebuil
 $env:STT_PROVIDER="whisper"; $env:TTS_PROVIDER="hf"; $env:RAG_BACKEND="chroma"
 ```
 `tests/test_audio_reply.py::test_full_stack_real_models` runs the whole chain with real models: voice -> Whisper -> Chroma -> agent -> Hugging Face speech -> Whisper reads the spoken reply back.
+
+### Telegram bot
+Voice notes and text questions in, answers out (text, plus a spoken voice note). Long polling over HTTPS, so no public URL is needed.
+1. In Telegram, message `@BotFather`, send `/newbot`, and copy the token. **Keep it secret** and never commit it.
+2. Run the bot with real models (from the project root):
+```powershell
+$env:TELEGRAM_BOT_TOKEN = "<your token>"
+$env:STT_PROVIDER = "whisper"; $env:TTS_PROVIDER = "hf"; $env:RAG_BACKEND = "chroma"
+python -m app.telegram_bot
+```
+Optional: `TELEGRAM_ALLOWED_CHATS=<chat id>,<chat id>` restricts who can use it (otherwise anyone who finds the bot can), and `TELEGRAM_VOICE_REPLIES=false` turns off voice-note replies.
+Voice notes over 60 seconds or 5 MB are rejected. The token is never logged: the HTTP library's request logging is turned off because Telegram URLs contain the token.
+
+> **Status:** tested against a simulated Telegram server (`tests/test_telegram_bot.py`, 11 tests, plus real Whisper decoding of an OGG/Opus voice note). It has **not** been run against the real Telegram service, because that needs a token from you. It is not in the Docker image, which uses stub speech models.
 
 ### Real LLM agent (Claude)
 ```powershell
@@ -177,4 +192,4 @@ k8s/            Kubernetes manifest
 - [ ] Noise suppression beyond a band-pass filter; a landmark-based audio fingerprint
 - [ ] Larger, held-out evaluation sets; a larger Whisper model
 - [ ] Docker image with the real models (Whisper, Chroma, TTS); apply and test the Kubernetes manifest
-- [ ] Telegram bot front end
+- [x] Telegram bot front end (simulated-server tested; needs a real token to run live)
