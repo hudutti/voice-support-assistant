@@ -5,6 +5,7 @@ class AssistantResponse(BaseModel):
     transcript: str
     intent: str
     reply: str
+    reply_audio_b64: str | None = None  # WAV, base64; set when audio_reply=true
 
 
 class SpeakRequest(BaseModel):

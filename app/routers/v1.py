@@ -1,3 +1,5 @@
+import base64
+
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile
 
 from app import services
@@ -7,14 +9,21 @@ router = APIRouter(prefix="/v1", tags=["assistant"])
 
 
 @router.post("/voice", response_model=AssistantResponse)
-async def handle_voice(file: UploadFile = File(...)) -> AssistantResponse:
+async def handle_voice(file: UploadFile = File(...), audio_reply: bool = False) -> AssistantResponse:
+    """Voice in, text out. With ?audio_reply=true the reply is also returned as base64 WAV speech."""
     audio = await file.read()
     if not audio:
         raise HTTPException(status_code=400, detail="Empty audio file")
     transcript = await services.transcribe(audio)
     intent = await services.classify_intent(transcript)
     reply = await services.generate_reply(transcript, intent)
-    return AssistantResponse(transcript=transcript, intent=intent, reply=reply)
+    reply_audio = None
+    if audio_reply:
+        from app import tts
+
+        spoken = reply.split("] ", 1)[-1]  # drop the "[intent] " prefix
+        reply_audio = base64.b64encode(await tts.synthesize(spoken)).decode()
+    return AssistantResponse(transcript=transcript, intent=intent, reply=reply, reply_audio_b64=reply_audio)
 
 
 @router.post("/speak", response_class=Response, responses={200: {"content": {"audio/wav": {}}}})

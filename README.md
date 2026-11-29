@@ -36,13 +36,14 @@ flowchart LR
 | Intent (transformer) | `app/intent_hf.py` | DistilBERT fine-tuned with a plain PyTorch loop; compared in `evals/intent_cv.py` (not used by the API) |
 | Text-to-speech | `app/tts.py` | `POST /v1/speak`; `TTS_PROVIDER=hf` uses `facebook/mms-tts-eng` (~140 MB), stub returns silence |
 | Agent | `app/agent.py` | Provider-agnostic tool-use loop; deterministic stub by default, Claude optional |
-| Tools / RAG | `app/tools.py`, `app/rag.py` | FAQ retrieval over `data/faq/faq.md`; fake order lookup |
+| Tools / RAG | `app/tools.py`, `app/rag.py` | FAQ retrieval over `data/faq/faq.md` (TF-IDF by default); fake order lookup |
+| Vector database | `app/vectorstore.py` | Chroma (persistent, cosine, MiniLM embeddings); `RAG_BACKEND=chroma` |
 | Audio DSP | `app/audio/dsp.py` | Spectrogram, telephone-band filter, toy audio fingerprint |
 
 ### Design choices
 - **Stub by default.** `LLM_PROVIDER=stub` and `STT_PROVIDER=stub` let the API, tests and CI run with no API keys and no heavy models. Real components are switched on with environment variables.
 - **Messages use the Anthropic block format** (`text`, `tool_use`, `tool_result`), so the agent loop is the same for the stub and the real provider.
-- **Lightweight retrieval first.** TF-IDF with simple plural handling keeps the install small. `retrieve()` in `app/rag.py` is the only function the agent depends on, so a vector database can replace it without touching the agent.
+- **Two retrieval backends behind one function.** `retrieve()` in `app/rag.py` is the only function the agent depends on. The default is TF-IDF (small install, used in Docker and CI); `RAG_BACKEND=chroma` switches to a real vector database with semantic embeddings.
 - **Agent safety:** a step limit (4) stops runaway tool loops and falls back to "escalating to a human"; bad tool arguments and unknown tools return an error string instead of crashing.
 
 ## Quick start
@@ -76,6 +77,19 @@ $env:TTS_PROVIDER = "hf"
 curl.exe -X POST http://localhost:8000/v1/speak -H "Content-Type: application/json" -d "{\"text\":\"Your refund is on its way\"}" --output reply.wav
 ```
 `tests/test_tts.py` also runs a **round trip**: the TTS model speaks a sentence and Whisper transcribes it back (skipped when the heavy packages are not installed, e.g. in CI).
+
+### Real vector database (Chroma)
+```powershell
+pip install chromadb                 # first query downloads an ~80 MB embedding model
+$env:RAG_BACKEND = "chroma"          # index is stored in data/chroma and rebuilt from data/faq/faq.md
+```
+
+### Audio replies
+`POST /v1/voice?audio_reply=true` also returns the reply as base64 WAV in `reply_audio_b64` (uses `TTS_PROVIDER`, stub by default).
+```powershell
+$env:STT_PROVIDER="whisper"; $env:TTS_PROVIDER="hf"; $env:RAG_BACKEND="chroma"
+```
+`tests/test_audio_reply.py::test_full_stack_real_models` runs the whole chain with real models: voice -> Whisper -> Chroma -> agent -> Hugging Face speech -> Whisper reads the spoken reply back.
 
 ### Real LLM agent (Claude)
 ```powershell
@@ -112,6 +126,16 @@ These are **smoke tests**: some eval sentences also appear in the intent trainin
 
 With 6 sentences, one wrong word moves WER by about 2.4 points, so the filter's effect is **within noise**: it helped at 0 dB and hurt at 5 dB. The result shows the evaluation method, not real-world accuracy.
 
+### Retrieval: TF-IDF vs vector database
+`python evals/retrieval_eval.py` asks 10 paraphrased questions that avoid the FAQ's own keywords ("money back", "reach a person") and checks that the right entry comes back first.
+
+| Backend | Top-1 accuracy |
+|---|---|
+| TF-IDF (keyword matching) | 3/10 = 30% |
+| Chroma (semantic embeddings) | 9/10 = 90% |
+
+The cases were written once and not tuned, but the set is small (10 questions, 8 FAQ entries). The one miss is "can I talk to someone on the weekend" (the FAQ only lists weekday hours).
+
 ### Intent classification
 `notebooks/02_intent_baseline_comparison.ipynb` compares logistic regression, linear SVM and naive Bayes with 3-fold stratified cross-validation: all reach **77.8%** against a 33.3% majority baseline. `python evals/intent_cv.py` adds a **fine-tuned DistilBERT** on the same folds: **74.1%** vs 77.8% for TF-IDF + logistic regression. The dataset has only 27 unique sentences, so the gap is a few sentences of noise; treat the numbers as a demonstration of the method, not as evidence that either model is better.
 
@@ -146,9 +170,11 @@ k8s/            Kubernetes manifest
 - [x] Tool-using agent with TF-IDF retrieval
 - [x] Docker, CI, Kubernetes manifest
 - [ ] Test the Claude provider against the live API; add a second provider (open-source model)
-- [ ] Replace TF-IDF with embeddings in a vector database (Chroma or Qdrant)
+- [x] Vector database (Chroma) with a TF-IDF vs. embeddings retrieval evaluation
 - [x] Fine-tune a small transformer (DistilBERT) for intents and compare it with the baseline
 - [x] Text-to-speech endpoint (`/v1/speak`) with Hugging Face MMS-TTS
-- [ ] Wire text-to-speech into `/v1/voice` as an audio reply; noise suppression beyond a band-pass filter
+- [x] Audio replies on `/v1/voice?audio_reply=true`
+- [ ] Noise suppression beyond a band-pass filter; a landmark-based audio fingerprint
 - [ ] Larger, held-out evaluation sets; a larger Whisper model
-- [ ] Docker image with the real Whisper model; apply and test the Kubernetes manifest
+- [ ] Docker image with the real models (Whisper, Chroma, TTS); apply and test the Kubernetes manifest
+- [ ] Telegram bot front end

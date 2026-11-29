@@ -33,7 +33,17 @@ def _index():
     return chunks, vec, vec.fit_transform(chunks)
 
 
-def retrieve(query: str, k: int = 2, min_score: float = 0.05) -> list[str]:
+def retrieve(query: str, k: int = 2, min_score: float | None = None) -> list[str]:
+    from app.config import settings
+
+    if settings.rag_backend == "chroma":
+        from app import vectorstore
+
+        return vectorstore.retrieve(query, k) if min_score is None else vectorstore.retrieve(query, k, min_score)
+    return retrieve_tfidf(query, k, 0.05 if min_score is None else min_score)
+
+
+def retrieve_tfidf(query: str, k: int = 2, min_score: float = 0.05) -> list[str]:
     chunks, vec, matrix = _index()
     scores = cosine_similarity(vec.transform([query]), matrix)[0]
     ranked = sorted(zip(scores, chunks), reverse=True)[:k]
