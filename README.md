@@ -16,6 +16,9 @@ FastAPI service: voice message -> speech-to-text -> intent -> LLM agent (tools/R
 - [x] Whisper STT (set STT_PROVIDER=whisper; pip install -r requirements-ml.txt)
 - [x] DSP module (spectrogram, bandpass, fingerprint) in app/audio; notebook TODO
 - [x] sklearn baseline in app/intent.py; transformer comparison TODO
-- [ ] LLM agent + tool use + RAG (Chroma), 2 providers
+- [x] LLM agent + tool use + RAG, 2 providers (app/agent.py, app/rag.py)
+  - LLM_PROVIDER=stub|anthropic|openai (keys in .env, see .env.example; failures fall back to stub)
+  - RAG_BACKEND=tfidf (default, no downloads) or chroma (pip install chromadb)
+  - the model calls the `search_faq` tool over data/faq/faq.md before answering
 - [x] eval harness (python evals/run_evals.py); WER TODO
 - [x] CI (GitHub Actions, Jenkinsfile), k8s/deployment.yaml
