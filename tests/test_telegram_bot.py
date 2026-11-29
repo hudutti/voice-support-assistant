@@ -155,3 +155,19 @@ def test_whisper_reads_telegram_ogg_voice_note():
         assert "refund" in run(stt.transcribe(ogg)).lower()
     finally:
         settings.stt_provider = monkey_provider
+
+
+def _poll_once(status_code, description):
+    def handler(request):
+        return httpx.Response(status_code, json={"ok": False, "error_code": status_code, "description": description})
+
+    bot = TelegramBot(TOKEN, client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), base_url="https://tg.test")
+    return run(asyncio.wait_for(bot.run(), 2))
+
+
+@pytest.mark.parametrize("code,desc", [(401, "Unauthorized"), (409, "Conflict: terminated by other getUpdates request")])
+def test_fatal_telegram_errors_stop_the_bot_with_clear_message(code, desc, caplog):
+    with pytest.raises(SystemExit):
+        _poll_once(code, desc)
+    assert TOKEN not in caplog.text
+    assert ("rejected the bot token" in caplog.text) or ("already running" in caplog.text)

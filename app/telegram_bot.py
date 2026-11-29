@@ -21,6 +21,14 @@ WELCOME = "Hi! Send me a voice message or a text question, for example: \"I want
 BUSY = "Sorry, something went wrong on my side. Please try again."
 
 
+class TelegramError(RuntimeError):
+    """Telegram answered ok=false. The message holds Telegram's description only, never the URL or token."""
+
+    def __init__(self, method: str, code: int | None, description: str):
+        super().__init__(f"Telegram {method} failed ({code}): {description}")
+        self.code = code
+
+
 class TelegramBot:
     def __init__(self, token: str, client: httpx.AsyncClient | None = None, base_url: str = API):
         if not token:
@@ -33,9 +41,12 @@ class TelegramBot:
 
     async def _call(self, method: str, data: dict | None = None, files: dict | None = None) -> dict:
         r = await self._client.post(f"{self._base}/bot{self._token}/{method}", data=data, files=files)
-        body = r.json()
+        try:
+            body = r.json()
+        except ValueError:
+            raise TelegramError(method, r.status_code, "response was not JSON") from None
         if not body.get("ok"):
-            raise RuntimeError(f"Telegram {method} failed: {body.get('description', r.status_code)}")
+            raise TelegramError(method, body.get("error_code", r.status_code), body.get("description", "unknown error"))
         return body["result"]
 
     async def _download(self, file_id: str) -> bytes:
@@ -105,6 +116,17 @@ class TelegramBot:
         while True:
             try:
                 updates = await self._call("getUpdates", {"offset": offset, "timeout": 30})
+            except TelegramError as exc:
+                if exc.code in (401, 404):
+                    log.error("Telegram rejected the bot token (%s). Check that TELEGRAM_BOT_TOKEN is exactly the "
+                              "token from @BotFather: no angle brackets, no spaces.", exc.code)
+                    raise SystemExit(1) from None
+                if exc.code == 409:
+                    log.error("Another copy of this bot is already running (409). Close the other window first.")
+                    raise SystemExit(1) from None
+                log.warning("%s", exc)
+                await asyncio.sleep(5)
+                continue
             except Exception as exc:
                 log.warning("polling error: %s", type(exc).__name__)  # never log the URL: it contains the token
                 await asyncio.sleep(5)
