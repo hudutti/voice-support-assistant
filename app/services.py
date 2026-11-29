@@ -17,6 +17,12 @@ async def classify_intent(text: str) -> str:
 
 
 async def generate_reply(text: str, intent: str) -> str:
-    from app.agent import run_agent
+    """Local first: FAQ and order tools answer with no LLM; the LLM is only the fallback."""
+    from app.agent import NOT_FOUND, StubLLM, run_agent
+    from app.config import settings
 
+    if settings.llm_provider != "stub" and settings.llm_routing == "fallback":
+        local = await run_agent(text, llm=StubLLM())
+        if local != NOT_FOUND:
+            return f"[{intent}] {local}"
     return f"[{intent}] {await run_agent(text)}"
