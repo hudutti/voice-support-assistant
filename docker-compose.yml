@@ -26,6 +26,9 @@ services:
       WHISPER_MODEL: ${WHISPER_MODEL:-tiny}
       LLM_PROVIDER: ${LLM_PROVIDER:-stub}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_ROUTING: ${LLM_ROUTING:-fallback}
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
     volumes:
       - model-cache:/home/app/.cache
     depends_on:
@@ -52,6 +55,25 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Local LLM, no cloud tokens: docker compose --profile local-llm up -d   (then LLM_PROVIDER=ollama in .env)
+  # For an NVIDIA GPU add a deploy.resources.reservations.devices block (driver: nvidia).
+  ollama:
+    profiles: ["local-llm"]
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-data:/root/.ollama
+    restart: unless-stopped
+
+  ollama-pull:
+    profiles: ["local-llm"]
+    image: ollama/ollama:latest
+    depends_on: [ollama]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-llama3.2:3b}"]
+    restart: "no"
+
 volumes:
+  ollama-data:
   chroma-data:
   model-cache:

@@ -114,6 +114,12 @@ $env:ANTHROPIC_API_KEY = "<your key>"
 ```
 > **Status:** this path is implemented but **not yet tested against the live API** (no key was available during development). The stub exercises the same agent loop.
 
+### Local first: fewer LLM calls
+With a real provider configured, `LLM_ROUTING=fallback` (the default) runs the local tools first (FAQ retrieval, order lookup). The LLM is only called when they find nothing, so most questions cost no tokens. `LLM_ROUTING=always` sends every message to the LLM.
+`LLM_PROVIDER=ollama` uses a local model instead of a cloud one (`docker compose --profile local-llm up -d`, model set by `OLLAMA_MODEL`, default `llama3.2:3b`).
+> **Status:** the routing and the message conversion are unit-tested (`tests/test_local_first_routing.py`); the Ollama path has **not been run against a real local model**.
+A study guide that explains every part and the optimisation ideas is in `docs/PROJECT_GUIDE.md`.
+
 ### Docker (the full stack)
 Three services, one command:
 

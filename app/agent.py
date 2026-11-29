@@ -2,7 +2,9 @@
 
 LLM_PROVIDER=stub       deterministic planner, no API key (default, used by tests/CI)
 LLM_PROVIDER=anthropic  real Claude tool use (needs ANTHROPIC_API_KEY, pip install anthropic)
+LLM_PROVIDER=ollama     local model through Ollama (no cloud, pip install openai)
 """
+import json
 import re
 
 from app.config import settings
@@ -55,8 +57,55 @@ class AnthropicLLM:
         return blocks
 
 
+class OllamaLLM:
+    """Local model via Ollama's OpenAI-compatible API. Converts the Anthropic block format both ways."""
+
+    def __init__(self, client=None):
+        if client is None:
+            from openai import AsyncOpenAI
+
+            client = AsyncOpenAI(base_url=f"{settings.ollama_url}/v1", api_key="ollama", timeout=120)
+        self.client = client
+
+    @staticmethod
+    def _messages(messages: list[dict]) -> list[dict]:
+        out = [{"role": "system", "content": SYSTEM}]
+        for m in messages:
+            if isinstance(m["content"], str):
+                out.append({"role": m["role"], "content": m["content"]})
+            elif m["role"] == "assistant":
+                text = " ".join(b["text"] for b in m["content"] if b["type"] == "text")
+                calls = [{"id": b["id"], "type": "function",
+                          "function": {"name": b["name"], "arguments": json.dumps(b["input"])}}
+                         for b in m["content"] if b["type"] == "tool_use"]
+                msg = {"role": "assistant", "content": text}
+                if calls:
+                    msg["tool_calls"] = calls
+                out.append(msg)
+            else:  # user turn carrying tool results
+                out += [{"role": "tool", "tool_call_id": b["tool_use_id"], "content": b["content"]}
+                        for b in m["content"] if b["type"] == "tool_result"]
+        return out
+
+    async def step(self, messages: list[dict]) -> list[dict]:
+        tools = [{"type": "function", "function": {"name": t["name"], "description": t["description"],
+                                                   "parameters": t["input_schema"]}} for t in TOOL_SPECS]
+        resp = await self.client.chat.completions.create(
+            model=settings.ollama_model, messages=self._messages(messages), tools=tools, max_tokens=300)
+        msg = resp.choices[0].message
+        blocks = [{"type": "text", "text": msg.content}] if msg.content else []
+        for call in msg.tool_calls or []:
+            blocks.append({"type": "tool_use", "id": call.id, "name": call.function.name,
+                           "input": json.loads(call.function.arguments or "{}")})
+        return blocks
+
+
 def _llm():
-    return AnthropicLLM() if settings.llm_provider == "anthropic" else StubLLM()
+    if settings.llm_provider == "anthropic":
+        return AnthropicLLM()
+    if settings.llm_provider == "ollama":
+        return OllamaLLM()
+    return StubLLM()
 
 
 async def run_agent(user_text: str, llm=None) -> str:

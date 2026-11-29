@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    llm_provider: str = "stub"  # stub | anthropic | openai
+    llm_provider: str = "stub"  # stub | ollama (local) | anthropic
     stt_provider: str = "stub"  # stub | whisper
     tts_provider: str = "stub"  # stub | hf
     rag_backend: str = "tfidf"  # tfidf | chroma
@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-sonnet-5-5"
     anthropic_api_key: str = ""
     openai_api_key: str = ""
+    llm_routing: str = "fallback"  # fallback: local FAQ/order tools answer first, the LLM only when they cannot | always
+    ollama_url: str = "http://localhost:11434"
+    ollama_model: str = "llama3.2:3b"
 
 
 settings = Settings()

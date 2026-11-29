@@ -4,3 +4,4 @@ av>=14,<16
 chromadb==1.5.9
 anthropic
 transformers
+openai  # client for the local Ollama LLM (LLM_PROVIDER=ollama)
