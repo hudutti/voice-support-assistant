@@ -38,17 +38,25 @@ class TfidfRetriever:
 
 
 class ChromaRetriever:
-    """Needs `pip install chromadb`. First use downloads Chroma's default embedding model."""
+    """Needs `pip install chromadb`. First use downloads Chroma's default embedding model.
+
+    CHROMA_HOST set -> talks to a Chroma server (docker compose); otherwise in-memory.
+    """
 
     def __init__(self, chunks: list[str]):
         import chromadb
 
-        self.collection = chromadb.Client().create_collection("faq")
-        self.collection.add(documents=chunks, ids=[str(i) for i in range(len(chunks))])
+        if settings.chroma_host:
+            client = chromadb.HttpClient(host=settings.chroma_host, port=settings.chroma_port)
+        else:
+            client = chromadb.Client()
+        self.collection = client.get_or_create_collection("faq")
+        self.collection.upsert(documents=chunks, ids=[str(i) for i in range(len(chunks))])
 
     def search(self, query: str, k: int = 2) -> list[str]:
         res = self.collection.query(query_texts=[query], n_results=k)
-        return res["documents"][0]
+        # drop weak matches: FAQ questions score <= 1.3, off-topic ones >= 1.7 (see README)
+        return [d for d, dist in zip(res["documents"][0], res["distances"][0]) if dist <= settings.rag_max_distance]
 
 
 @lru_cache

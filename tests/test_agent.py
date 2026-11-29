@@ -79,3 +79,40 @@ def test_provider_failure_falls_back_to_stub(monkeypatch):
     monkeypatch.setattr(settings, "llm_provider", "anthropic")
     out = asyncio.run(agent.generate_reply("I want a refund", "billing"))
     assert out.startswith("[billing]") and "Refunds" in out
+
+
+def test_ollama_provider_uses_local_model_and_tools():
+    from app.agent import PROVIDERS, ollama_reply
+
+    assert PROVIDERS["ollama"] is ollama_reply
+    seen = {}
+
+    class Completions:
+        async def create(self, **kw):
+            seen.update(kw)
+            msg = NS(content=" Refunds take 5-7 days. ", tool_calls=None)
+            return NS(choices=[NS(message=msg)])
+
+    client = NS(chat=NS(completions=Completions()))
+    assert asyncio.run(ollama_reply("refund?", "billing", client=client)) == "Refunds take 5-7 days."
+    assert seen["model"] == settings.ollama_model and seen["tools"]
+
+
+def test_fallback_routing_skips_llm_when_faq_answers(monkeypatch):
+    calls = []
+
+    async def fake_llm(text, intent):
+        calls.append(text)
+        return "llm answer"
+
+    monkeypatch.setitem(agent.PROVIDERS, "ollama", fake_llm)
+    monkeypatch.setattr(settings, "llm_provider", "ollama")
+    monkeypatch.setattr(settings, "llm_routing", "fallback")
+    assert "5-7 business days" in asyncio.run(agent.generate_reply("I want a refund for my order", "billing"))
+    assert calls == []  # answered locally, zero LLM calls
+    assert asyncio.run(agent.generate_reply("zzzqqq xxyyww", "other")) == "llm answer"
+    assert calls == ["zzzqqq xxyyww"]  # only the unanswerable question reached the LLM
+
+
+def test_stub_escalates_when_no_faq_match():
+    assert "human agent" in asyncio.run(agent.stub_reply("zzzqqq xxyyww", "other"))

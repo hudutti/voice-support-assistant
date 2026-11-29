@@ -1,8 +1,65 @@
 services:
+  chroma:
+    image: chromadb/chroma:1.5.9
+    volumes:
+      - chroma_data:/data
+    ports:
+      - "8001:8000"
+
   api:
-    build: .
+    build: { context: ., target: api }
+    image: voice-support-assistant-api
+    env_file:
+      - path: .env
+        required: false
+    environment: &shared
+      RAG_BACKEND: chroma
+      CHROMA_HOST: chroma
+      CHROMA_PORT: "8000"
+      STT_PROVIDER: ${STT_PROVIDER:-whisper}
+      OLLAMA_URL: http://ollama:11434
+    volumes:
+      - hf_cache:/root/.cache/huggingface
     ports:
       - "8000:8000"
+    depends_on: [chroma]
+
+  bot:
+    build: { context: ., target: bot }
+    image: voice-support-assistant-bot
+    env_file:
+      - path: .env
+        required: false
+    environment: *shared
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    depends_on: [chroma]
+    restart: on-failure:3
+
+  # Local LLM (no cloud tokens). Start with:  docker compose --profile local-llm up
+  # then set LLM_PROVIDER=ollama in .env. Uncomment the deploy block to use an NVIDIA GPU.
+  ollama:
+    profiles: [local-llm]
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+
+  ollama-pull:
+    profiles: [local-llm]
+    image: ollama/ollama:latest
+    depends_on: [ollama]
     environment:
-      LLM_PROVIDER: ${LLM_PROVIDER:-stub}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-llama3.2:3b}"]
+    restart: "no"
+
+volumes:
+  ollama_data:
+  chroma_data:
+  hf_cache:

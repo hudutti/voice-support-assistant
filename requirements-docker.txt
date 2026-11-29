@@ -1,0 +1,7 @@
+# Runtime deps for the container images (no torch/jupyter: not needed to serve)
+-r requirements.txt
+chromadb
+anthropic
+openai
+faster-whisper
+av>=14,<16

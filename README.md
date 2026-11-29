@@ -55,3 +55,11 @@ be needed to rank them.
 **Retrieval over the FAQ** (13 questions, hit@1): TF-IDF **85%**, Chroma with MiniLM
 embeddings **100%**. TF-IDF fails on paraphrases with no shared words ("stop paying every
 month" -> cancel subscription).
+
+## Telegram channel
+Create a bot with @BotFather, put the token in `.env` as `TELEGRAM_BOT_TOKEN`, then:
+
+    python -m app.channels.telegram
+
+Voice and audio messages are transcribed (set `STT_PROVIDER=whisper` for real speech), classified and answered by
+the same pipeline as `POST /v1/voice`; plain text skips STT. Long polling, so no public URL is needed.
