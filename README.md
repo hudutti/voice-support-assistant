@@ -78,7 +78,7 @@ $env:ANTHROPIC_API_KEY = "<your key>"
 ```powershell
 docker compose up --build            # API on http://localhost:8000
 ```
-The container uses the stub providers, which keeps the image small (about 0.3 GB).
+The container uses the stub providers, which keeps the image smaller (about 0.6 GB, mostly scikit-learn and SciPy).
 
 ### Kubernetes
 `k8s/deployment.yaml` defines a 2-replica Deployment with a readiness probe on `/health`, resource requests/limits, and a Service. It has not been applied to a live cluster.
