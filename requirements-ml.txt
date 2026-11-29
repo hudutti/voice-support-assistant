@@ -10,3 +10,8 @@ anthropic
 openai
 jupyter
 jiwer
+matplotlib
+pandas
+nbformat
+nbclient
+ipykernel
