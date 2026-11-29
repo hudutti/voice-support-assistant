@@ -2,8 +2,34 @@ text,label
 I want a refund,billing
 my invoice is wrong,billing
 I was charged twice,billing
+where can I download my invoice,billing
+cancel my subscription,billing
+how much will I be billed this month,billing
+the payment failed,billing
+I need a receipt for my purchase,billing
+why was my card charged,billing
 I cannot reset my password,technical
 the app shows an error,technical
 it keeps crashing,technical
+I can't log in to my account,technical
+the website is not loading,technical
+I did not get the verification email,technical
+the login page gives an error,technical
+the app is very slow,technical
+I forgot my password,technical
+where is my order,shipping
+my package has not arrived,shipping
+how long does delivery take,shipping
+can I get express delivery,shipping
+the parcel was damaged,shipping
+track my shipment,shipping
+change my delivery address,shipping
+delivery is late,shipping
 what are your opening hours,other
 tell me about your company,other
+who is your CEO,other
+do you have a physical store,other
+how can I talk to a human,other
+I want to give feedback,other
+what languages do you support,other
+hello there,other

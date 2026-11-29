@@ -1,0 +1,15 @@
+[
+  {"q": "how long do refunds take", "section": "Refunds"},
+  {"q": "I want a refund for my order", "section": "Refunds"},
+  {"q": "I want my money back", "section": "Refunds"},
+  {"q": "I forgot my password", "section": "Password reset"},
+  {"q": "the reset link stopped working", "section": "Password reset"},
+  {"q": "when do you send invoices", "section": "Billing cycle"},
+  {"q": "where can I download my past invoices", "section": "Billing cycle"},
+  {"q": "how do I cancel my subscription", "section": "Cancel subscription"},
+  {"q": "I want to stop paying every month", "section": "Cancel subscription"},
+  {"q": "how fast is express shipping", "section": "Delivery"},
+  {"q": "when will my package arrive", "section": "Delivery"},
+  {"q": "what are your support hours", "section": "Contact support"},
+  {"q": "can I talk to a human agent", "section": "Contact support"}
+]

@@ -1,0 +1,25 @@
+text,label
+please send me my refund,billing
+there is a mistake on my bill,billing
+you took money from my card twice,billing
+where do I find past invoices,billing
+I want to stop my subscription,billing
+my payment did not go through,billing
+I am unable to sign in,technical
+the application throws an error message,technical
+the page will not load,technical
+I lost my password,technical
+the app freezes all the time,technical
+no reset email arrived,technical
+when will my package be delivered,shipping
+my order is late,shipping
+how long does shipping take,shipping
+I want faster delivery,shipping
+the box arrived broken,shipping
+where is my parcel,shipping
+when are you open,other
+what does your company do,other
+can I speak to an agent,other
+I would like to leave a review,other
+do you support other languages,other
+good morning,other

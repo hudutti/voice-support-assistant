@@ -1,0 +1,12 @@
+[
+  {"file": "refund.wav", "text": "I want a refund for my order"},
+  {"file": "password.wav", "text": "I forgot my password and cannot log in"},
+  {"file": "invoice.wav", "text": "Where can I download my past invoices"},
+  {"file": "cancel.wav", "text": "How do I cancel my subscription"},
+  {"file": "delivery.wav", "text": "When will my package arrive"},
+  {"file": "express.wav", "text": "How fast is express shipping"},
+  {"file": "hours.wav", "text": "What are your support hours"},
+  {"file": "human.wav", "text": "Can I talk to a human agent"},
+  {"file": "charged.wav", "text": "I was charged twice for the same order"},
+  {"file": "crash.wav", "text": "The app keeps crashing when I open it"}
+]
