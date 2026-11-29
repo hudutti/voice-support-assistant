@@ -1,12 +1,6 @@
 """Pipeline steps. Each is async and swappable; stubs let the API run without ML deps."""
 import asyncio
 
-FAQ = {
-    "refund": "Refunds are processed within 5-7 business days.",
-    "password": "Use 'Forgot password' on the login page to reset it.",
-}
-
-
 from app.stt import transcribe  # noqa: F401  (re-exported for the router)
 
 
@@ -22,14 +16,7 @@ async def classify_intent(text: str) -> str:
     return str(_intent_model.predict([text])[0])
 
 
-async def search_faq(query: str) -> str:
-    for key, answer in FAQ.items():
-        if key in query.lower():
-            return answer
-    return "No FAQ entry found."
-
-
 async def generate_reply(text: str, intent: str) -> str:
-    # TODO: LLM agent with tool use (search_faq) + RAG
-    context = await search_faq(text)
-    return f"[{intent}] {context}"
+    from app.agent import run_agent
+
+    return f"[{intent}] {await run_agent(text)}"

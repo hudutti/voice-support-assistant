@@ -1,4 +1,6 @@
 [
   {"text": "I want a refund for my order", "intent": "billing", "must_contain": "5-7 business days"},
-  {"text": "How do I reset my password", "intent": "technical", "must_contain": "Forgot password"}
+  {"text": "How do I reset my password", "intent": "technical", "must_contain": "Forgot password"},
+  {"text": "Where is my order 1001", "intent": "other", "must_contain": "shipped"},
+  {"text": "When is support open", "intent": "other", "must_contain": "9:00"}
 ]

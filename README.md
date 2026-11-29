@@ -16,6 +16,6 @@ FastAPI service: voice message -> speech-to-text -> intent -> LLM agent (tools/R
 - [x] Whisper STT (set STT_PROVIDER=whisper; pip install -r requirements-ml.txt)
 - [x] DSP module (spectrogram, bandpass, fingerprint) in app/audio; notebook TODO
 - [x] sklearn baseline in app/intent.py; transformer comparison TODO
-- [ ] LLM agent + tool use + RAG (Chroma), 2 providers
+- [x] Agent loop with tool use + TF-IDF RAG (app/agent.py, app/rag.py); LLM_PROVIDER=anthropic untested (needs key); vector DB TODO
 - [x] eval harness (python evals/run_evals.py); WER TODO
 - [x] CI (GitHub Actions, Jenkinsfile), k8s/deployment.yaml
