@@ -28,6 +28,7 @@ def _synthesize_sync(text: str) -> bytes:
     import torch
 
     tok, model = _model()
+    torch.manual_seed(0)  # VITS samples noise; a fixed seed makes the same text sound the same every time
     with torch.no_grad():
         wave = model(**tok(text, return_tensors="pt")).waveform[0].numpy()
     return _to_wav(wave, model.config.sampling_rate)

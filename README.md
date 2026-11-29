@@ -104,7 +104,7 @@ python -m app.telegram_bot
 Optional: `TELEGRAM_ALLOWED_CHATS=<chat id>,<chat id>` restricts who can use it (otherwise anyone who finds the bot can), and `TELEGRAM_VOICE_REPLIES=false` turns off voice-note replies.
 Voice notes over 60 seconds or 5 MB are rejected. The token is never logged: the HTTP library's request logging is turned off because Telegram URLs contain the token.
 
-> **Status:** tested against a simulated Telegram server (`tests/test_telegram_bot.py`, 11 tests, plus real Whisper decoding of an OGG/Opus voice note). It has **not** been run against the real Telegram service, because that needs a token from you. It is not in the Docker image, which uses stub speech models.
+> **Status:** tested against a simulated Telegram server (`tests/test_telegram_bot.py`, `tests/test_services_split.py`), including real Whisper decoding of an OGG/Opus voice note. In Docker the bot runs as a separate service and calls the API (`API_URL`); without `API_URL` it runs the models itself.
 
 ### Real LLM agent (Claude)
 ```powershell
@@ -114,11 +114,24 @@ $env:ANTHROPIC_API_KEY = "<your key>"
 ```
 > **Status:** this path is implemented but **not yet tested against the live API** (no key was available during development). The stub exercises the same agent loop.
 
-### Docker
+### Docker (the full stack)
+Three services, one command:
+
+| Service | Image | Role |
+|---|---|---|
+| `chroma` | `chromadb/chroma:1.5.9` | Vector database server, data in a named volume (survives restarts) |
+| `api` | `voice-support-assistant:full` (about 2.8 GB) | FastAPI + real Whisper + Hugging Face TTS + Chroma client; `/health/ready` turns 200 once models are loaded |
+| `bot` (profile `telegram`) | same image | Telegram channel; a thin client that calls `api` over HTTP |
+
 ```powershell
-docker compose up --build            # API on http://localhost:8000
+docker compose up --build -d                       # chroma + api; first start downloads ~300 MB of models into a volume
+docker compose --profile telegram up -d bot        # adds the Telegram bot (needs TELEGRAM_BOT_TOKEN)
+docker compose down                                # stop (volumes, and so the models and vector index, are kept)
 ```
-The container uses the stub providers, which keeps the image smaller (about 0.6 GB, mostly scikit-learn and SciPy).
+Secrets go in a local `.env` file (copy `.env.example`; it is git-ignored) or your shell, never in the repo. Set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` so Claude writes the replies; otherwise the offline stub agent is used.
+The small `base` image target (stub models, TF-IDF) is what CI builds: `docker build --target base .`.
+
+Measured on a CPU-only laptop through the running stack: voice note with text reply ~2.3 s, with a spoken reply ~7 s, text question ~0.7 s; cold start (model load) ~90 s after the models are cached.
 
 ### Kubernetes
 `k8s/deployment.yaml` defines a 2-replica Deployment with a readiness probe on `/health`, resource requests/limits, and a Service. It has not been applied to a live cluster.

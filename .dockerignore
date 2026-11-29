@@ -5,3 +5,7 @@ tests
 notebooks
 data/samples
 data/chroma
+
+.env
+.env.*
+!.env.example

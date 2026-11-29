@@ -4,6 +4,7 @@ Enable with RAG_BACKEND=chroma. The FAQ is (re)indexed on first use; entries are
 of their text, so editing data/faq/faq.md updates the index and removes stale entries.
 """
 import hashlib
+import time
 from functools import lru_cache
 
 from app.config import settings
@@ -19,11 +20,26 @@ def _faq_chunks() -> list[str]:
     ]
 
 
+def _client(chromadb):
+    if not settings.chroma_host:
+        return chromadb.PersistentClient(path=settings.chroma_path)
+    last = None
+    for _ in range(30):  # the Chroma container may still be starting
+        try:
+            client = chromadb.HttpClient(host=settings.chroma_host, port=settings.chroma_port)
+            client.heartbeat()
+            return client
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            time.sleep(2)
+    raise RuntimeError(f"Chroma server at {settings.chroma_host}:{settings.chroma_port} is not reachable") from last
+
+
 @lru_cache(maxsize=1)
 def _collection():
     import chromadb
 
-    client = chromadb.PersistentClient(path=settings.chroma_path)
+    client = _client(chromadb)
     col = client.get_or_create_collection("faq", metadata={"hnsw:space": "cosine"})
     chunks = _faq_chunks()
     ids = [hashlib.sha1(c.encode()).hexdigest()[:16] for c in chunks]

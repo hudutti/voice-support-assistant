@@ -1,0 +1,6 @@
+# Extra packages for the "full" image: real speech models, vector DB client, Claude client
+faster-whisper
+av>=14,<16
+chromadb==1.5.9
+anthropic
+transformers

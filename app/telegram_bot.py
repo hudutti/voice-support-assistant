@@ -5,6 +5,7 @@ Setup: create a bot with @BotFather, then set TELEGRAM_BOT_TOKEN in your environ
 `python -m app.telegram_bot`. The token is never logged or printed.
 """
 import asyncio
+import base64
 import logging
 import sys
 
@@ -21,6 +22,60 @@ WELCOME = "Hi! Send me a voice message or a text question, for example: \"I want
 BUSY = "Sorry, something went wrong on my side. Please try again."
 
 
+class LocalPipeline:
+    """Runs the models inside the bot process (development)."""
+
+    async def _answer(self, question: str, want_audio: bool) -> dict:
+        intent = await services.classify_intent(question)
+        reply = (await services.generate_reply(question, intent)).split("] ", 1)[-1]
+        audio = None
+        if want_audio:
+            try:
+                from app import tts
+
+                audio = await tts.synthesize(reply)
+            except Exception:  # noqa: BLE001 - a missing voice reply is not fatal
+                log.exception("text-to-speech failed")
+        return {"intent": intent, "reply": reply, "reply_wav": audio}
+
+    async def text(self, question: str, want_audio: bool) -> dict:
+        return await self._answer(question, want_audio)
+
+    async def voice(self, audio: bytes, want_audio: bool) -> dict:
+        transcript = await services.transcribe(audio)
+        if not transcript.strip():
+            return {"transcript": ""}
+        return {"transcript": transcript, **await self._answer(transcript, want_audio)}
+
+
+class HttpPipeline:
+    """Thin channel client: sends everything to the API service (production / Docker)."""
+
+    def __init__(self, api_url: str, client: httpx.AsyncClient | None = None):
+        self._url = api_url.rstrip("/")
+        self._client = client or httpx.AsyncClient(timeout=300)
+
+    @staticmethod
+    def _unpack(body: dict) -> dict:
+        wav = base64.b64decode(body["reply_audio_b64"]) if body.get("reply_audio_b64") else None
+        return {"transcript": body.get("transcript"), "intent": body["intent"],
+                "reply": body["reply"].split("] ", 1)[-1], "reply_wav": wav}
+
+    async def text(self, question: str, want_audio: bool) -> dict:
+        r = await self._client.post(f"{self._url}/v1/text", params={"audio_reply": want_audio}, json={"text": question})
+        r.raise_for_status()
+        return self._unpack(r.json())
+
+    async def voice(self, audio: bytes, want_audio: bool) -> dict:
+        r = await self._client.post(f"{self._url}/v1/voice", params={"audio_reply": want_audio},
+                                    files={"file": ("voice.ogg", audio, "audio/ogg")})
+        r.raise_for_status()
+        body = r.json()
+        if not body["transcript"].strip():
+            return {"transcript": ""}
+        return self._unpack(body)
+
+
 class TelegramError(RuntimeError):
     """Telegram answered ok=false. The message holds Telegram's description only, never the URL or token."""
 
@@ -30,13 +85,14 @@ class TelegramError(RuntimeError):
 
 
 class TelegramBot:
-    def __init__(self, token: str, client: httpx.AsyncClient | None = None, base_url: str = API):
+    def __init__(self, token: str, client: httpx.AsyncClient | None = None, base_url: str = API, pipeline=None):
         if not token:
             raise ValueError("TELEGRAM_BOT_TOKEN is not set")
         logging.getLogger("httpx").setLevel(logging.WARNING)  # httpx logs request URLs, and Telegram URLs contain the token
         self._token = token
         self._base = base_url
         self._client = client or httpx.AsyncClient(timeout=70)
+        self.pipeline = pipeline or (HttpPipeline(settings.api_url) if settings.api_url else LocalPipeline())
         self.allowed = {c.strip() for c in settings.telegram_allowed_chats.split(",") if c.strip()}
 
     async def _call(self, method: str, data: dict | None = None, files: dict | None = None) -> dict:
@@ -59,20 +115,17 @@ class TelegramBot:
     async def send_text(self, chat_id: int, text: str) -> None:
         await self._call("sendMessage", {"chat_id": chat_id, "text": text})
 
-    async def send_voice(self, chat_id: int, text: str) -> None:
-        from app import tts
+    async def send_voice(self, chat_id: int, wav: bytes) -> None:
         from app.audio.codec import wav_to_ogg_opus
 
-        ogg = wav_to_ogg_opus(await tts.synthesize(text))
+        ogg = wav_to_ogg_opus(wav)
         await self._call("sendVoice", {"chat_id": chat_id}, files={"voice": ("reply.ogg", ogg, "audio/ogg")})
 
-    async def answer(self, chat_id: int, question: str) -> None:
-        intent = await services.classify_intent(question)
-        reply = (await services.generate_reply(question, intent)).split("] ", 1)[-1]
-        await self.send_text(chat_id, reply)
-        if settings.telegram_voice_replies:
+    async def deliver(self, chat_id: int, result: dict) -> None:
+        await self.send_text(chat_id, result["reply"])
+        if result.get("reply_wav"):
             try:
-                await self.send_voice(chat_id, reply)
+                await self.send_voice(chat_id, result["reply_wav"])
             except Exception:  # the text answer was already sent; a missing voice note is not fatal
                 log.exception("voice reply failed")
 
@@ -89,18 +142,18 @@ class TelegramBot:
                 if msg["text"].startswith("/start"):
                     await self.send_text(chat_id, WELCOME)
                 else:
-                    await self.answer(chat_id, msg["text"])
+                    await self.deliver(chat_id, await self.pipeline.text(msg["text"], settings.telegram_voice_replies))
             elif msg.get("voice") or msg.get("audio"):
                 media = msg.get("voice") or msg["audio"]
                 if media.get("duration", 0) > MAX_VOICE_SECONDS or media.get("file_size", 0) > MAX_FILE_BYTES:
                     await self.send_text(chat_id, f"That message is too long. Please keep it under {MAX_VOICE_SECONDS} seconds.")
                     return
-                transcript = await services.transcribe(await self._download(media["file_id"]))
-                if not transcript.strip():
+                result = await self.pipeline.voice(await self._download(media["file_id"]), settings.telegram_voice_replies)
+                if not result["transcript"].strip():
                     await self.send_text(chat_id, "I couldn't hear anything in that message. Please try again.")
                     return
-                await self.send_text(chat_id, f"I heard: \"{transcript}\"")
-                await self.answer(chat_id, transcript)
+                await self.send_text(chat_id, f"I heard: \"{result['transcript']}\"")
+                await self.deliver(chat_id, result)
             else:
                 await self.send_text(chat_id, WELCOME)
         except Exception:

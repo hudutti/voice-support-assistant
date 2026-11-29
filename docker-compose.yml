@@ -1,8 +1,57 @@
+# Real stack:  docker compose up --build            (chroma + api)
+# With bot:    docker compose --profile telegram up --build
+# Secrets (ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN) come from a local .env file or your shell; see .env.example.
 services:
+  chroma:
+    image: chromadb/chroma:1.5.9
+    environment:
+      IS_PERSISTENT: "TRUE"
+      ANONYMIZED_TELEMETRY: "FALSE"
+    volumes:
+      - chroma-data:/data
+    restart: unless-stopped
+
   api:
-    build: .
+    image: voice-support-assistant:full
+    build:
+      context: .
+      target: full
     ports:
       - "8000:8000"
     environment:
+      STT_PROVIDER: whisper
+      TTS_PROVIDER: hf
+      RAG_BACKEND: chroma
+      CHROMA_HOST: chroma
+      WHISPER_MODEL: ${WHISPER_MODEL:-tiny}
       LLM_PROVIDER: ${LLM_PROVIDER:-stub}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - model-cache:/home/app/.cache
+    depends_on:
+      - chroma
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health/ready').status == 200 else 1)"]
+      interval: 15s
+      timeout: 10s
+      start_period: 600s
+      retries: 10
+    restart: unless-stopped
+
+  bot:
+    profiles: ["telegram"]
+    image: voice-support-assistant:full
+    command: ["python", "-m", "app.telegram_bot"]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_ALLOWED_CHATS:-}
+      TELEGRAM_VOICE_REPLIES: ${TELEGRAM_VOICE_REPLIES:-true}
+      API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  chroma-data:
+  model-cache:

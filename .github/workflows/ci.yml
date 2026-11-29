@@ -14,4 +14,4 @@ jobs:
     needs: test
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t voice-support-assistant .
+      - run: docker build --target base -t voice-support-assistant .
