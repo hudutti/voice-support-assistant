@@ -115,6 +115,9 @@ With 6 sentences, one wrong word moves WER by about 2.4 points, so the filter's 
 ### Intent classification
 `notebooks/02_intent_baseline_comparison.ipynb` compares logistic regression, linear SVM and naive Bayes with 3-fold stratified cross-validation: all reach **77.8%** against a 33.3% majority baseline. `python evals/intent_cv.py` adds a **fine-tuned DistilBERT** on the same folds: **74.1%** vs 77.8% for TF-IDF + logistic regression. The dataset has only 27 unique sentences, so the gap is a few sentences of noise; treat the numbers as a demonstration of the method, not as evidence that either model is better.
 
+## Visual walkthrough
+`docs/walkthrough.html` follows one spoken sentence through every stage (audio, Whisper, intent, agent + retrieval, text-to-speech, delivery), using real captured outputs. Open the file in a browser after cloning, or regenerate it with `python scripts/capture_walkthrough.py` (needs the heavy extras: `requirements-ml.txt` and torch).
+
 ## Notebooks
 | Notebook | Topic |
 |---|---|

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice request walkthrough</title>
+<style>
+:root{--bg:#fff;--text:#2c2c2a;--muted:#5f5e5a;--border:#d3d1c7;--neutral:#f1efe8;--accent:#534ab7;--accent-bg:#eeedfe;--ok:#27500a;--ok-bg:#eaf3de;--bar:#7f77dd}
+@media (prefers-color-scheme:dark){:root{--bg:#1f1e1d;--text:#e8e6dc;--muted:#b4b2a9;--border:#444441;--neutral:#2c2c2a;--accent:#cecbf6;--accent-bg:#3c3489;--ok:#c0dd97;--ok-bg:#27500a}}
+body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text);max-width:720px;margin:0 auto;padding:24px 16px;line-height:1.6}
+h1{font-size:22px;font-weight:500;margin:0 0 4px}h3{font-size:18px;font-weight:500;margin:0 0 8px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 18px}
+button{font:inherit;border:1px solid var(--border);background:transparent;color:var(--text);border-radius:8px;padding:6px 14px;cursor:pointer}
+.pill{padding:6px 10px;font-size:13px;color:var(--muted)}.pill.on{background:var(--accent-bg);color:var(--accent);border-color:var(--accent)}
+.tag{display:inline-block;font-size:12px;padding:3px 10px;border-radius:8px;background:var(--neutral);color:var(--muted);margin:0 6px 6px 0}.tag.req{background:var(--ok-bg);color:var(--ok)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--neutral);border-radius:8px;padding:10px 12px;margin:10px 0 0;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.bar{height:10px;border-radius:4px;background:var(--bar)}.row{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13px}
+.chain{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}.chain div{border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px}
+.small{font-size:13px;color:var(--muted)}
+</style></head><body>
+<h1>One voice message, start to finish</h1>
+<p class="sub">Every value below was captured by running the real code: <code>python scripts/capture_walkthrough.py</code>.</p>
+<div id="pills" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px"></div>
+<div id="panel" style="min-height:430px"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><button id="prev">Back</button><span id="count" class="small"></span><button id="next">Next</button></div>
+<script>
+var D=__DATA__;
+function wave(){var E=D.envelope,s='<svg width="100%" viewBox="0 0 680 70" role="img" aria-label="Waveform">',w=680/E.length;E.forEach(function(v,i){var h=Math.max(1,v*32);s+='<rect x="'+(i*w+1)+'" y="'+(35-h)+'" width="'+(w-2)+'" height="'+(h*2)+'" rx="2" fill="#7F77DD"/>'});return s+'</svg>'}
+function spec(){var S=D.spec,cols=S[0].length,rows=S.length,cw=680/cols,ch=10,s='<svg width="100%" viewBox="0 0 680 '+rows*ch+'" role="img" aria-label="Spectrogram">';S.forEach(function(r,y){r.forEach(function(v,x){s+='<rect x="'+x*cw+'" y="'+y*ch+'" width="'+(cw+0.5)+'" height="'+(ch+0.5)+'" fill="#7F77DD" opacity="'+(0.08+v*0.92).toFixed(2)+'"/>'})});return s+'</svg>'}
+function bars(items,fmt){return items.map(function(it){return '<div class="row"><span style="width:150px" class="small">'+esc(it[0])+'</span><div style="flex:1"><div class="bar" style="width:'+Math.max(2,it[1]*100)+'%;opacity:'+(it[1]>0.01?1:0.25)+'"></div></div><span style="width:56px;text-align:right">'+fmt(it[1])+'</span></div>'}).join('')}
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+var intents=Object.keys(D.intent).sort(function(a,b){return D.intent[b]-D.intent[a]});
+var top1=intents[0];
+var STAGES=[
+{n:'Voice in',req:'Signal processing',tools:'Python, NumPy, SciPy',html:function(){return '<p class="small" style="margin:0 0 6px">Waveform: loudness over time</p>'+wave()+'<p class="small" style="margin:10px 0 6px">Spectrogram: frequencies over time, 0 to '+D.fmax+' Hz</p>'+spec()+'<div class="mono">Customer says: "'+esc(D.say)+'"\n'+D.audio.seconds+' s, '+D.audio.sr+' Hz, '+D.audio.bytes+' bytes (synthesised by Hugging Face MMS-TTS)</div>'}},
+{n:'Speech to text',req:'Speech models',tools:'faster-whisper ('+D.stt.model+')',html:function(){return '<p style="margin:0">Whisper turns the audio into words. It runs in a worker thread so the API stays responsive.</p><div class="mono">audio  ->  Whisper '+D.stt.model+'  ('+D.stt.seconds+' s on CPU)\ntranscript: "'+esc(D.stt.text)+'"</div>'}},
+{n:'Intent',req:'scikit-learn, ML',tools:'scikit-learn',html:function(){return '<p style="margin:0 0 8px">A TF-IDF + logistic regression model scores each intent; the highest wins.</p>'+bars(intents.map(function(k){return [k,D.intent[k]]}),function(v){return (v*100).toFixed(1)+'%'})+'<div class="mono">intent = '+D.intent_pred+'  ('+(D.intent[top1]*100).toFixed(1)+'%)</div><p class="small" style="margin:12px 0 0">Cross-validated accuracy on 27 sentences: 77.8% for this model, 74.1% for fine-tuned DistilBERT.</p>'}},
+{n:'Agent and RAG',req:'LLM agents, RAG',tools:'Agent loop, TF-IDF retrieval',html:function(){return '<p style="margin:0 0 8px">The agent picks a tool. The tool ranks FAQ entries by similarity to the question.</p>'+bars(D.retrieval.map(function(r){return [r.text.slice(0,24)+'...',r.score]}),function(v){return v.toFixed(3)})+'<div class="mono">tool_use:    '+D.agent.tool+'(query="'+esc(D.agent.input.query)+'")\ntool_result: "'+esc(D.agent.result)+'"</div><p class="small" style="margin:12px 0 0">This run used the offline stub model; the loop is identical with Claude.</p>'}},
+{n:'Reply and speech',req:'Text to speech',tools:'Hugging Face MMS-TTS',html:function(){return '<p style="margin:0 0 8px">The answer goes back as JSON, and the TTS model can speak it.</p><div class="mono">'+esc(JSON.stringify({transcript:D.say,intent:D.intent_pred,reply:D.reply},null,2))+'</div><div class="mono">POST /v1/speak  ->  '+D.reply_audio.seconds+' s of audio (made in '+D.reply_audio.seconds_to_make+' s)</div>'}},
+{n:'How it ships',req:'Git, Docker, CI, Kubernetes',tools:'Git, GitHub Actions, Docker',html:function(){return '<p style="margin:0 0 8px">Everything above is code. These tools get it from a laptop to something that runs anywhere.</p><div class="chain"><div>Git<br><span class="small">saves history</span></div><span>&rarr;</span><div>GitHub<br><span class="small">stores it online</span></div><span>&rarr;</span><div>CI<br><span class="small">runs the tests</span></div><span>&rarr;</span><div>Docker<br><span class="small">packs an image</span></div><span>&rarr;</span><div>Kubernetes<br><span class="small">runs copies</span></div></div><div class="mono">git push  ->  CI passes  ->  docker compose up\nGET /health  ->  {"status":"ok"}</div><p class="small" style="margin:12px 0 0">The Kubernetes manifest and Jenkinsfile exist but have not been run on a real cluster.</p>'}}
+];
+var cur=0;
+function render(){var s=STAGES[cur];document.getElementById('panel').innerHTML='<h3>'+(cur+1)+'. '+s.n+'</h3><span class="tag req">'+s.req+'</span><span class="tag">'+s.tools+'</span><div style="margin-top:8px">'+s.html()+'</div>';document.getElementById('count').textContent='Stage '+(cur+1)+' of '+STAGES.length;document.querySelectorAll('.pill').forEach(function(p,i){p.classList.toggle('on',i===cur)})}
+STAGES.forEach(function(s,i){var b=document.createElement('button');b.className='pill';b.textContent=(i+1)+' '+s.n;b.onclick=function(){cur=i;render()};document.getElementById('pills').appendChild(b)});
+document.getElementById('next').onclick=function(){cur=(cur+1)%STAGES.length;render()};
+document.getElementById('prev').onclick=function(){cur=(cur+STAGES.length-1)%STAGES.length;render()};
+render();
+</script></body></html>
