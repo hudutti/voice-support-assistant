@@ -37,3 +37,8 @@ def test_agent_stops_after_max_steps():
             return [{"type": "tool_use", "id": "x", "name": "search_faq", "input": {"query": "a"}}]
 
     assert "escalating" in asyncio.run(run_agent("hi", llm=Loop()))
+
+
+def test_agent_gives_polite_answer_when_nothing_found():
+    reply = asyncio.run(run_agent("What is the current weather?"))
+    assert "don't have information" in reply and "No FAQ entry" not in reply

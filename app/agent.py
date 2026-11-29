@@ -13,6 +13,8 @@ SYSTEM = (
     "answer only from tool results. If nothing relevant is found, say you will escalate to a human."
 )
 MAX_STEPS = 4
+NOT_FOUND = ("Sorry, I don't have information on that. I can help with refunds, passwords, billing, "
+             "delivery, subscriptions, support hours and order status.")
 
 
 class StubLLM:
@@ -22,6 +24,8 @@ class StubLLM:
         last = messages[-1]
         if last["role"] == "user" and isinstance(last["content"], list):  # tool results came back
             result = "\n".join(b["content"] for b in last["content"] if b["type"] == "tool_result")
+            if result.startswith("No FAQ entry found"):
+                return [{"type": "text", "text": NOT_FOUND}]
             return [{"type": "text", "text": result}]
         text = last["content"]
         m = re.search(r"\b(\d{4,})\b", text)
