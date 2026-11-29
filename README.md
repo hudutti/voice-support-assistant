@@ -14,8 +14,8 @@ FastAPI service: voice message -> speech-to-text -> intent -> LLM agent (tools/R
 ## Roadmap
 - [x] Async FastAPI skeleton, versioned API, tests
 - [x] Whisper STT (set STT_PROVIDER=whisper; pip install -r requirements-ml.txt)
-- [x] DSP module (spectrogram, bandpass, fingerprint) in app/audio; notebook TODO
-- [x] sklearn baseline in app/intent.py; transformer comparison TODO
+- [x] DSP module (spectrogram, bandpass, fingerprint) in app/audio; notebooks/01_spectrograms.ipynb
+- [x] sklearn baseline in app/intent.py; transformer comparison in notebooks/02 (see Results)
 - [x] LLM agent + tool use + RAG, 2 providers (app/agent.py, app/rag.py)
   - LLM_PROVIDER=stub|anthropic|openai (keys in .env, see .env.example; failures fall back to stub)
   - RAG_BACKEND=tfidf (default, no downloads) or chroma (pip install chromadb)
@@ -39,8 +39,18 @@ but made `base` worse, so it is not a free win; it needs real call audio to judg
 
 **Intent classification** (TF-IDF + logistic regression, 34 train / 24 held-out hand-written
 examples, 4 classes): **70.8%** accuracy vs 26.5% majority baseline. Misses are mostly short or
-reworded phrases ("good morning", "the box arrived broken"), which motivates comparing a
-fine-tuned transformer (next).
+reworded phrases ("good morning", "the box arrived broken"). Notebook
+`notebooks/02_intent_baseline_vs_transformer.ipynb` compares pre-trained models on the same split:
+
+| model | held-out accuracy |
+|-------|-------------------|
+| TF-IDF + logistic regression | 70.8% |
+| MiniLM sentence embeddings + logistic regression | 100% |
+| DistilBERT fine-tuned (mean of 3 seeds) | 97.2% +/- 2.0% |
+
+With 24 test examples one example is ~4 points, so the two transformer results are within
+noise of each other; both clearly beat TF-IDF on reworded phrases. A larger labelled set would
+be needed to rank them.
 
 **Retrieval over the FAQ** (13 questions, hit@1): TF-IDF **85%**, Chroma with MiniLM
 embeddings **100%**. TF-IDF fails on paraphrases with no shared words ("stop paying every

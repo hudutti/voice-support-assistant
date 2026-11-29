@@ -10,3 +10,6 @@ anthropic
 openai
 jupyter
 jiwer
+matplotlib
+torch
+transformers
